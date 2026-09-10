@@ -4,22 +4,15 @@
   <form (ngSubmit)="login()">
     <div class="form-group">
       <label for="email">Email</label>
-      <input id="email" type="email" [(ngModel)]="email" name="email"
-             placeholder="seu@email.com" required>
+      <input id="email" type="email" [(ngModel)]="email" name="email" placeholder="seu@email.com" required [disabled]="enviando">
     </div>
-
     <div class="form-group">
       <label for="senha">Senha</label>
-      <input id="senha" type="password" [(ngModel)]="senha" name="senha"
-             placeholder="Sua senha" required>
+      <input id="senha" type="password" [(ngModel)]="senha" name="senha" placeholder="Sua senha" required [disabled]="enviando">
     </div>
-
-    <button type="submit">Entrar</button>
+    <button type="submit" [disabled]="enviando">{{ enviando ? 'Entrando...' : 'Entrar' }}</button>
   </form>
 
-  @if (erro) {
-    <p class="erro">{{ erro }}</p>
-  }
-
+  @if (erro) { <p class="erro">{{ erro }}</p> }
   <p class="link">Não tem conta? <a routerLink="/cadastro">Criar conta</a></p>
 </div>

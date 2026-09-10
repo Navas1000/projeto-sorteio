@@ -173,9 +173,18 @@ Vagrant.configure("2") do |config|
       # ----------------------------------------------------------
       cd /vagrant/backend
       chmod +x mvnw
+
+      # Em um reprovisionamento, libera o JAR antigo antes do Maven
+      # limpar a pasta target compartilhada com o Windows.
+      systemctl stop backend 2>/dev/null || true
       ./mvnw clean package -DskipTests
 
-      JAR=$(find target -maxdepth 1 -name "*.jar" | head -n1)
+      JAR=$(find "$PWD/target" -maxdepth 1 -name "*.jar" ! -name "*.original" | head -n1)
+
+      # O serviço executa uma cópia local da VM. Assim, o arquivo dentro
+      # de /vagrant não fica bloqueado enquanto o backend estiver rodando.
+      install -d /opt/projeto-sorteio
+      install -m 0644 "$JAR" /opt/projeto-sorteio/backend.jar
 
       # Cria serviço systemd para o backend subir sozinho
       cat > /etc/systemd/system/backend.service <<EOF
@@ -184,7 +193,7 @@ Description=Backend Sorteio
 After=network.target
 
 [Service]
-ExecStart=/usr/bin/java -jar $JAR
+ExecStart=/usr/bin/java -jar /opt/projeto-sorteio/backend.jar
 Restart=always
 User=root
 

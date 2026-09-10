@@ -20,6 +20,12 @@ public class Sessao {
     @Column(name = "numero_maximo", nullable = false)
     private Integer numeroMaximo;
 
+    @Transient
+    private long totalSorteados;
+
+    @Transient
+    private long totalPossiveis;
+
     public Sessao() {
     }
 
@@ -54,4 +60,9 @@ public class Sessao {
     public void setNumeroMaximo(Integer numeroMaximo) {
         this.numeroMaximo = numeroMaximo;
     }
+
+    public long getTotalSorteados() { return totalSorteados; }
+    public void setTotalSorteados(long totalSorteados) { this.totalSorteados = totalSorteados; }
+    public long getTotalPossiveis() { return totalPossiveis; }
+    public void setTotalPossiveis(long totalPossiveis) { this.totalPossiveis = totalPossiveis; }
 }
