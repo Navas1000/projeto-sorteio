@@ -1,0 +1,65 @@
+# Application server: 1 pod Spring Boot.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backend
+  namespace: projeto-sorteio
+  labels:
+    app: backend
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backend
+  template:
+    metadata:
+      labels:
+        app: backend
+    spec:
+      # Espera o MySQL aceitar conexões antes de subir o Spring Boot
+      initContainers:
+        - name: espera-mysql
+          image: busybox:1.36
+          command: ["sh", "-c", "until nc -z mysql 3306; do echo 'aguardando o MySQL...'; sleep 3; done"]
+      containers:
+        - name: backend
+          image: projeto-sorteio-backend:1.0
+          imagePullPolicy: Never   # imagem construída dentro do Minikube pelo deploy.sh
+          ports:
+            - containerPort: 8080
+          env:
+            - name: DB_URL
+              value: jdbc:mysql://mysql:3306/projeto_sorteio?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-credenciais
+                  key: MYSQL_USER
+            - name: DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: mysql-credenciais
+                  key: MYSQL_PASSWORD
+          readinessProbe:
+            tcpSocket:
+              port: 8080
+            initialDelaySeconds: 15
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 200m
+              memory: 384Mi
+            limits:
+              memory: 768Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backend
+  namespace: projeto-sorteio
+spec:
+  selector:
+    app: backend
+  ports:
+    - port: 8080
+      targetPort: 8080

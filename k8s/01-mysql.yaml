@@ -1,0 +1,74 @@
+# Banco de dados: 1 pod MySQL.
+# As tabelas são criadas pelo database/v1.sql, que o deploy.sh coloca no ConfigMap "mysql-init".
+apiVersion: v1
+kind: Secret
+metadata:
+  name: mysql-credenciais
+  namespace: projeto-sorteio
+type: Opaque
+stringData:
+  MYSQL_ROOT_PASSWORD: root123
+  MYSQL_DATABASE: projeto_sorteio
+  MYSQL_USER: projeto
+  MYSQL_PASSWORD: projeto123
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mysql
+  namespace: projeto-sorteio
+  labels:
+    app: mysql
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: mysql
+  template:
+    metadata:
+      labels:
+        app: mysql
+    spec:
+      containers:
+        - name: mysql
+          image: mysql:8.0
+          ports:
+            - containerPort: 3306
+          envFrom:
+            - secretRef:
+                name: mysql-credenciais
+          volumeMounts:
+            - name: init-sql
+              mountPath: /docker-entrypoint-initdb.d
+            - name: dados
+              mountPath: /var/lib/mysql
+          # Só fica "pronto" quando o MySQL aceita conexão TCP (depois de rodar o v1.sql)
+          readinessProbe:
+            exec:
+              command: ["sh", "-c", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$MYSQL_ROOT_PASSWORD\""]
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 384Mi
+            limits:
+              memory: 768Mi
+      volumes:
+        - name: init-sql
+          configMap:
+            name: mysql-init
+        - name: dados
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mysql
+  namespace: projeto-sorteio
+spec:
+  selector:
+    app: mysql
+  ports:
+    - port: 3306
+      targetPort: 3306

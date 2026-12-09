@@ -1,0 +1,27 @@
+# Ingress NGINX: porta de entrada única do sistema.
+#   /api -> backend (1 pod)
+#   /    -> frontend (balanceado entre os 3 pods)
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: projeto-sorteio
+  namespace: projeto-sorteio
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /api
+            pathType: Prefix
+            backend:
+              service:
+                name: backend
+                port:
+                  number: 8080
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: frontend
+                port:
+                  number: 80

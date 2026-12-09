@@ -1,0 +1,47 @@
+# Frontend: 3 pods (Angular servido por NGINX), balanceados pelo Ingress.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: frontend
+  namespace: projeto-sorteio
+  labels:
+    app: frontend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: frontend
+  template:
+    metadata:
+      labels:
+        app: frontend
+    spec:
+      containers:
+        - name: frontend
+          image: projeto-sorteio-frontend:1.0
+          imagePullPolicy: Never   # imagem construída dentro do Minikube pelo deploy.sh
+          ports:
+            - containerPort: 80
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 80
+            periodSeconds: 5
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: frontend
+  namespace: projeto-sorteio
+spec:
+  selector:
+    app: frontend
+  ports:
+    - port: 80
+      targetPort: 80
