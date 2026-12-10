@@ -1,0 +1,134 @@
+# Pipeline de CI do Projeto Sorteio (Projeto 3 - Computação em Nuvem)
+# Roda a cada commit (push) e a cada pull request na main.
+#   1. unit-tests        -> 7 testes unitários do backend (JUnit + Mockito, sem banco)
+#   2. integration-tests -> 3 testes de integração (Spring Boot + MySQL num container de serviço)
+#   3. e2e-tests         -> sobe o sistema no Minikube (3 pods de frontend + Ingress NGINX)
+#                           e roda os testes E2E com Playwright pelo Ingress
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  unit-tests:
+    name: Testes unitários (backend)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Rodar testes unitários
+        run: mvn -B test
+
+  integration-tests:
+    name: Testes de integração (backend + MySQL)
+    runs-on: ubuntu-latest
+    services:
+      mysql:
+        image: mysql:8.0
+        env:
+          MYSQL_ROOT_PASSWORD: root123
+          MYSQL_DATABASE: projeto_sorteio
+          MYSQL_USER: projeto
+          MYSQL_PASSWORD: projeto123
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -uroot -proot123"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=20
+    env:
+      DB_URL: jdbc:mysql://127.0.0.1:3306/projeto_sorteio?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=America/Sao_Paulo
+      DB_USER: projeto
+      DB_PASSWORD: projeto123
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+
+      - name: Criar as tabelas com o database/v1.sql
+        run: mysql -h 127.0.0.1 -P 3306 -uroot -proot123 < database/v1.sql
+
+      - name: Rodar testes de integração
+        working-directory: backend
+        run: mvn -B verify -DskipUnitTests=true
+
+  e2e-tests:
+    name: Testes E2E (Minikube + Ingress NGINX)
+    runs-on: ubuntu-latest
+    needs: [unit-tests, integration-tests]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Iniciar o Minikube
+        uses: medyagh/setup-minikube@v0.0.21
+        with:
+          driver: docker
+          cpus: 2
+          memory: 4096m
+
+      - name: Subir o sistema no Minikube
+        run: bash k8s/deploy.sh
+
+      - name: Conferir os pods (3 réplicas do frontend)
+        run: |
+          kubectl -n projeto-sorteio get pods -o wide
+          test "$(kubectl -n projeto-sorteio get deployment frontend -o jsonpath='{.status.readyReplicas}')" = "3"
+
+      - name: Expor o Ingress na porta 8080 do runner
+        run: |
+          kubectl -n ingress-nginx port-forward svc/ingress-nginx-controller 8080:80 > port-forward.log 2>&1 &
+          for _ in $(seq 1 30); do
+            curl -sf http://localhost:8080/ > /dev/null && exit 0
+            sleep 2
+          done
+          echo "Ingress não respondeu"; cat port-forward.log; exit 1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+
+      - name: Instalar Playwright
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+
+      - name: Rodar testes E2E
+        working-directory: e2e
+        env:
+          BASE_URL: http://localhost:8080
+        run: npx playwright test
+
+      - name: Logs do cluster (em caso de falha)
+        if: failure()
+        run: |
+          kubectl -n projeto-sorteio get all
+          kubectl -n projeto-sorteio describe pods
+          kubectl -n projeto-sorteio logs deployment/backend --tail=200 || true
+
+      - name: Relatório do Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-playwright
+          path: e2e/playwright-report/
+          retention-days: 7

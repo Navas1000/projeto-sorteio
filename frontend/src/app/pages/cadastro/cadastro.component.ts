@@ -1,4 +1,4 @@
-import { Component } from '@angular/core';
+import { ChangeDetectorRef, Component } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
@@ -16,7 +16,7 @@ export class CadastroComponent {
   mensagem = '';
   erro = '';
 
-  constructor(private authService: AuthService, private router: Router) {}
+  constructor(private authService: AuthService, private router: Router, private cdr: ChangeDetectorRef) {}
 
   cadastrar() {
     this.erro = '';
@@ -26,11 +26,14 @@ export class CadastroComponent {
       // Callback de sucesso
       next: () => {
         this.mensagem = 'Conta criada com sucesso! Redirecionando para login...';
+        // O app é zoneless (Angular 21): sem isso a mensagem não aparecia na tela (bug achado pelo E2E)
+        this.cdr.detectChanges();
         setTimeout(() => this.router.navigate(['/login']), 1500);
       },
       // Callback de erro
       error: (err) => {
         this.erro = err.error?.mensagem || 'Erro ao criar conta';
+        this.cdr.detectChanges();
       }
     });
   }

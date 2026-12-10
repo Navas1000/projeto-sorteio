@@ -1,0 +1,12 @@
+{
+  "name": "projeto-sorteio-e2e",
+  "private": true,
+  "description": "Testes E2E do Projeto Sorteio (Playwright), executados contra o sistema rodando no Minikube",
+  "scripts": {
+    "test": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "22.19.1"
+  }
+}
