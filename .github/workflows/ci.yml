@@ -80,6 +80,7 @@ jobs:
         uses: medyagh/setup-minikube@v0.0.21
         with:
           driver: docker
+          container-runtime: docker
           cpus: 2
           memory: 4096m
 
